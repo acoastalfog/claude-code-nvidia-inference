@@ -1,0 +1,24 @@
+# Requirements for Claude Code with NVIDIA Inference API
+#
+# This file contains dependencies needed to run the LiteLLM proxy server
+# that enables Claude Code to work with NVIDIA's hosted API endpoint.
+#
+# Install with:
+#   pip install -r requirements.txt
+#
+# Or with uv (faster):
+#   uv pip install -r requirements.txt
+
+# LiteLLM proxy for routing Claude requests through NVIDIA API
+# The [proxy] extra includes all dependencies needed to run the proxy server:
+#   - uvicorn, gunicorn (web server)
+#   - backoff (retry logic)
+#   - fastapi (API framework)
+#   - and more
+litellm[proxy]>=1.40.0
+
+# Note: The following are installed by litellm[proxy] but listed explicitly
+# for visibility and to ensure they're installed even if extras fail:
+backoff>=2.0.0
+fastapi>=0.100.0
+uvicorn>=0.22.0
