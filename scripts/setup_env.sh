@@ -26,8 +26,6 @@
 # Environment variables (set before running for non-interactive mode):
 #   NVIDIA_API_KEY - Your NVIDIA Inference API key
 
-set -e
-
 # ============================================================================
 # Check: Must be sourced, not executed
 # ============================================================================
@@ -42,6 +40,12 @@ if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     echo "   Sourcing exports environment variables to your current shell."
     exit 1
 fi
+
+# Safe error handling for sourced scripts
+# Use 'return' instead of 'exit' to avoid killing the shell
+safe_exit() {
+    return 1
+}
 
 # Parse arguments
 FORCE_RESTART=false
@@ -74,7 +78,10 @@ spin() {
     tput civis 2>/dev/null || true
     
     while kill -0 "$pid" 2>/dev/null; do
-        printf "\r   %s %s" "${spinchars:i++%${#spinchars}:1}" "$msg"
+        # Use arithmetic expansion for shell compatibility (bash and zsh)
+        local idx=$((i % ${#spinchars}))
+        printf "\r   %s %s" "${spinchars:$idx:1}" "$msg"
+        i=$((i + 1))
         sleep 0.1
     done
     
@@ -152,7 +159,7 @@ done
 if [ -n "$MISSING_CMDS" ]; then
     error "Missing required commands:$MISSING_CMDS"
     echo "      Install with: sudo apt install$MISSING_CMDS"
-    return 1 2>/dev/null || exit 1
+    return 1
 fi
 status "curl, lsof, python3"
 
@@ -177,7 +184,7 @@ elif command -v pip &> /dev/null; then
     warn "uv not available, using pip"
 else
     error "Neither 'uv' nor 'pip' available"
-    return 1 2>/dev/null || exit 1
+    return 1
 fi
 
 # ============================================================================
@@ -249,7 +256,31 @@ if [ -z "$NVIDIA_API_KEY" ]; then
     if grep -q "export NVIDIA_API_KEY=" "$PROFILE_FILE" 2>/dev/null; then
         # shellcheck disable=SC1090
         source "$PROFILE_FILE"
-        KEY_ALREADY_SAVED=true
+        # Validate the key format immediately after sourcing
+        if [ -n "$NVIDIA_API_KEY" ]; then
+            if [[ ! "$NVIDIA_API_KEY" =~ ^sk- ]]; then
+                error "NVIDIA_API_KEY found in $PROFILE_FILE but format is invalid"
+                error "Key found: ${NVIDIA_API_KEY:0:30}..."
+                error "Key must start with 'sk-' to work. Clearing invalid key."
+                NVIDIA_API_KEY=""
+            else
+                KEY_ALREADY_SAVED=true
+                status "Loaded NVIDIA_API_KEY from $PROFILE_FILE (${NVIDIA_API_KEY:0:7}...)"
+            fi
+        fi
+    fi
+fi
+
+# Also check for NVIDIA_INFERENCE_KEY as an alias (common alternative name)
+if [ -z "$NVIDIA_API_KEY" ] && [ -n "$NVIDIA_INFERENCE_KEY" ]; then
+    # Validate NVIDIA_INFERENCE_KEY format before using it
+    if [[ "$NVIDIA_INFERENCE_KEY" =~ ^sk- ]]; then
+        NVIDIA_API_KEY="$NVIDIA_INFERENCE_KEY"
+        status "Using NVIDIA_INFERENCE_KEY from environment (${NVIDIA_API_KEY:0:7}...)"
+    else
+        error "NVIDIA_INFERENCE_KEY found but format is invalid"
+        error "Key found: ${NVIDIA_INFERENCE_KEY:0:30}..."
+        error "Key must start with 'sk-' to work. Ignoring invalid key."
     fi
 fi
 
@@ -258,10 +289,23 @@ if [ -z "$NVIDIA_API_KEY" ]; then
         echo "   Get your key: https://inference.nvidia.com/key-management"
         echo "   Key format: sk-xxxxxxxxxxxxxxxxxxxxxxxx"
         echo ""
-        read -sp "   Enter your NVIDIA API key: " NVIDIA_API_KEY
+        # Use shell-compatible read syntax (works in both bash and zsh)
+        if [ -n "$ZSH_VERSION" ]; then
+            read -s "?   Enter your NVIDIA API key: " NVIDIA_API_KEY
+        else
+            read -sp "   Enter your NVIDIA API key: " NVIDIA_API_KEY
+        fi
         echo ""
         
         if [ -n "$NVIDIA_API_KEY" ]; then
+            # Validate user-entered key format
+            if [[ ! "$NVIDIA_API_KEY" =~ ^sk- ]]; then
+                error "Invalid key format: must start with 'sk-'"
+                error "You entered: ${NVIDIA_API_KEY:0:20}..."
+                echo "      Please try again with a valid NVIDIA API key."
+                NVIDIA_API_KEY=""
+                return 1
+            fi
             # Save to profile file
             echo "" >> "$PROFILE_FILE"
             echo "# NVIDIA API Key for Claude Code (added by setup_env.sh)" >> "$PROFILE_FILE"
@@ -271,22 +315,29 @@ if [ -z "$NVIDIA_API_KEY" ]; then
     else
         error "NVIDIA_API_KEY not set (non-interactive mode)"
         echo "      Set it with: export NVIDIA_API_KEY='your-key'"
-        return 1 2>/dev/null || exit 1
+        return 1
     fi
 else
-    if [ "$KEY_ALREADY_SAVED" = true ]; then
-        status "Loaded from $PROFILE_FILE"
-    else
-        status "Using existing environment variable"
+    if [ "$KEY_ALREADY_SAVED" != true ]; then
+        # Key was already set in environment before we checked profile
+        status "Using NVIDIA_API_KEY from environment (${NVIDIA_API_KEY:0:7}...)"
     fi
 fi
-export NVIDIA_API_KEY
 
-# Validate key format
-if [[ "$NVIDIA_API_KEY" =~ ^sk-[a-zA-Z0-9]+ ]]; then
+# Final validation: key MUST start with "sk-" to work
+if [ -n "$NVIDIA_API_KEY" ]; then
+    if [[ ! "$NVIDIA_API_KEY" =~ ^sk- ]]; then
+        error "Invalid API key format: must start with 'sk-'"
+        error "Found key starting with: ${NVIDIA_API_KEY:0:20}..."
+        echo "      Please set a valid NVIDIA API key."
+        echo "      Get your key: https://inference.nvidia.com/key-management"
+        return 1
+    fi
+    export NVIDIA_API_KEY
     status "Key configured (${NVIDIA_API_KEY:0:7}...)"
 else
-    warn "Key format looks unusual (expected sk-...)"
+    error "NVIDIA_API_KEY is not set"
+    return 1
 fi
 
 # ============================================================================
@@ -302,7 +353,7 @@ if ! command -v litellm &> /dev/null; then
     if [ -f "venv/bin/litellm" ] && [ "$USE_VENV" = false ]; then
         warn "LiteLLM found in venv/ but venv not activated"
         echo "      Re-run with: source scripts/setup_env.sh --venv"
-        return 1 2>/dev/null || exit 1
+        return 1
     fi
     LITELLM_NEEDS_INSTALL=true
 else
@@ -332,7 +383,7 @@ fi
 if [ ! -f "litellm_config.yaml" ]; then
     error "litellm_config.yaml not found"
     echo "      Make sure you're in the project directory"
-    return 1 2>/dev/null || exit 1
+    return 1
 fi
 
 # ============================================================================
@@ -358,7 +409,8 @@ start_proxy_with_spinner() {
     
     tput civis 2>/dev/null || true
     
-    for _ in {1..30}; do
+    local count=0
+    while [ $count -lt 30 ]; do
         if curl -s http://localhost:4000/health &> /dev/null; then
             tput cnorm 2>/dev/null || true
             printf "\r   ✓ %-60s\n" "Proxy running (PID: $PROXY_PID)"
@@ -372,7 +424,11 @@ start_proxy_with_spinner() {
             return 1
         fi
         
-        printf "\r   %s %s" "${spinchars:i++%${#spinchars}:1}" "$msg"
+        # Use arithmetic expansion for shell compatibility (bash and zsh)
+        local idx=$((i % ${#spinchars}))
+        printf "\r   %s %s" "${spinchars:$idx:1}" "$msg"
+        i=$((i + 1))
+        count=$((count + 1))
         sleep 1
     done
     
@@ -391,17 +447,44 @@ if lsof -i :4000 &> /dev/null; then
             [ "$(lsof -i :4000 2>/dev/null)" ] && lsof -ti :4000 | xargs kill -9 2>/dev/null || true
             sleep 1
             printf "\r   ✓ %-60s\n" "Stopped old proxy"
-            start_proxy_with_spinner || { return 1 2>/dev/null || exit 1; }
+            start_proxy_with_spinner || return 1
         else
-            status "Proxy already running on port 4000"
+            # Proxy is running - ask if user wants to restart (configs may have changed)
+            if [ -t 0 ]; then  # Interactive terminal
+                echo "   Proxy already running on port 4000"
+                echo "   Re-sourcing may have updated configurations."
+                echo ""
+                # Use shell-compatible read syntax
+                RESTART_CHOICE=""
+                if [ -n "$ZSH_VERSION" ]; then
+                    read "?   Restart proxy to apply changes? [y/N]: " RESTART_CHOICE
+                else
+                    read -p "   Restart proxy to apply changes? [y/N]: " RESTART_CHOICE
+                fi
+                
+                if [[ "$RESTART_CHOICE" =~ ^[Yy]$ ]]; then
+                    printf "   %s %s" "⠋" "Restarting proxy..."
+                    lsof -ti :4000 | xargs kill 2>/dev/null || true
+                    sleep 2
+                    [ "$(lsof -i :4000 2>/dev/null)" ] && lsof -ti :4000 | xargs kill -9 2>/dev/null || true
+                    sleep 1
+                    printf "\r   ✓ %-60s\n" "Stopped old proxy"
+                    start_proxy_with_spinner || return 1
+                else
+                    status "Keeping existing proxy running"
+                fi
+            else
+                # Non-interactive: just report it's running
+                status "Proxy already running on port 4000"
+            fi
         fi
     else
         error "Port 4000 in use by another process"
         echo "      Kill it: lsof -ti :4000 | xargs kill -9"
-        return 1 2>/dev/null || exit 1
+        return 1
     fi
 else
-    start_proxy_with_spinner || { return 1 2>/dev/null || exit 1; }
+    start_proxy_with_spinner || return 1
 fi
 
 # ============================================================================
@@ -457,16 +540,16 @@ EOF
     status "Created $CLAUDE_SETTINGS"
 fi
 
-# Create ~/.claude.json to skip onboarding (if not exists)
+# Create/update ~/.claude.json to skip onboarding
+# When using self-hosted API, we must skip onboarding to avoid sign-in prompts
 CLAUDE_JSON="$HOME/.claude.json"
 if [ ! -f "$CLAUDE_JSON" ]; then
     echo '{"hasCompletedOnboarding": true}' > "$CLAUDE_JSON"
-    status "Created $CLAUDE_JSON (skip onboarding)"
+    status "Created $CLAUDE_JSON (skip onboarding for self-hosted API)"
 else
-    # Check if hasCompletedOnboarding is set
-    if ! grep -q '"hasCompletedOnboarding"' "$CLAUDE_JSON" 2>/dev/null; then
-        # Add hasCompletedOnboarding to existing file
-        python3 << EOF
+    # Always force hasCompletedOnboarding to true when using self-hosted API
+    # This ensures onboarding is skipped even if it was previously set to false
+    python3 << EOF
 import json
 config_file = "$CLAUDE_JSON"
 try:
@@ -474,14 +557,38 @@ try:
         config = json.load(f)
 except (json.JSONDecodeError, FileNotFoundError):
     config = {}
+
+# Force onboarding to be completed when using self-hosted API
+old_value = config.get('hasCompletedOnboarding', None)
 config['hasCompletedOnboarding'] = True
+
 with open(config_file, 'w') as f:
     json.dump(config, f, indent=2)
+
+# Only show message if we changed the value
+if old_value != True:
+    import sys
+    if old_value is None:
+        sys.exit(1)  # Was missing, now added
+    elif old_value == False:
+        sys.exit(2)  # Was false, now true
+    else:
+        sys.exit(0)  # Was already true
+else:
+    sys.exit(0)  # Was already true
 EOF
-        status "Updated $CLAUDE_JSON (skip onboarding)"
-    else
-        status "Onboarding already configured"
-    fi
+    exit_code=$?
+    case $exit_code in
+        1)
+            status "Added hasCompletedOnboarding to $CLAUDE_JSON (skip onboarding)"
+            ;;
+        2)
+            status "Updated $CLAUDE_JSON: forced hasCompletedOnboarding=true (skip onboarding for self-hosted API)"
+            ;;
+        0)
+            status "Onboarding already skipped in $CLAUDE_JSON"
+            ;;
+    esac
 fi
 
 # ============================================================================
