@@ -27,7 +27,7 @@ Run [Claude Code](https://www.anthropic.com/claude-code) using NVIDIA's hosted i
 ### Setup
 
 ```bash
-git clone https://github.com/brevdev/claude-code-nvidia-inference.git
+git clone https://github.com/dburkhardt/claude-code-nvidia-inference.git
 cd claude-code-nvidia-inference
 source scripts/setup_env.sh
 ```
