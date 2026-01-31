@@ -183,6 +183,21 @@ claude --model claude-sonnet-4-5 -p "hello"
 
 In interactive mode, `claude /model` will list the model names from your `litellm_config.yaml`, including versioned entries like `claude-opus-4-5-20250929` and `claude-sonnet-4-20250514`.
 
+## Context Window Compaction
+
+Claude Code triggers context compaction only when it receives an Anthropic-style context window error. LiteLLM's
+pre-call checks raise a `ContextWindowExceededError`, so we add a proxy hook to convert that into the expected
+Anthropic error shape.
+
+This repo includes `litellm_hooks.py`, and `litellm_config.yaml` registers it via:
+
+```
+litellm_settings:
+  callbacks: litellm_hooks.proxy_handler_instance
+```
+
+If you remove this hook, Claude Code will surface the raw LiteLLM error instead of compacting automatically.
+
 ## Important: Logout First!
 
 **If you're already logged into Claude Code with an Anthropic account**, you must logout first:

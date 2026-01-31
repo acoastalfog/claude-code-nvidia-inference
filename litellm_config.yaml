@@ -86,7 +86,7 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY
       additional_drop_params: ["context_management", "extended_thinking"]
     model_info:
-      max_input_tokens: 100000  # Tested: NVIDIA limit is ~111K, using 100K for safety
+      max_input_tokens: 100000
       max_output_tokens: 8192
 
   - model_name: claude-opus-4-5-20251101
@@ -113,12 +113,13 @@ general_settings:
   master_key: sk-litellm-local-dev
 
 router_settings:
-  # Enable pre-call validation of context window limits
-  # This checks if input exceeds max_input_tokens BEFORE making the API call
-  # Allows Claude Code to receive ContextWindowExceededError early and trigger compaction
-  enable_pre_call_checks: true
+  # Disable pre-call validation so requests hit the actual NVIDIA API
+  # The async_post_call_failure_hook in litellm_hooks.py will transform context window
+  # errors from NVIDIA/Bedrock into Anthropic-style errors that Claude Code recognizes
+  enable_pre_call_checks: false
 
 litellm_settings:
+  callbacks: litellm_hooks.proxy_handler_instance
   drop_params: true
   num_retries: 2
   # Drop Claude Code specific parameters that Bedrock doesn't support
