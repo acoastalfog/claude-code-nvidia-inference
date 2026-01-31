@@ -176,11 +176,9 @@ fi
 
 if command -v uv &> /dev/null; then
     PKG_MANAGER="uv"
-    PKG_INSTALL="uv pip install"
     status "uv $(uv --version 2>/dev/null | head -1 || echo '')"
 elif command -v pip &> /dev/null; then
     PKG_MANAGER="pip"
-    PKG_INSTALL="pip install"
     warn "uv not available, using pip"
 else
     error "Neither 'uv' nor 'pip' available"
@@ -365,16 +363,48 @@ else
 fi
 
 if [ "$LITELLM_NEEDS_INSTALL" = true ]; then
+    # Determine if we need --system flag for uv (when not in a venv)
+    UV_SYSTEM_FLAG=""
+    if [ "$PKG_MANAGER" = "uv" ] && [ -z "$VIRTUAL_ENV" ]; then
+        UV_SYSTEM_FLAG="--system"
+    fi
+    
     # Use requirements.txt if available (more reliable than extras)
+    INSTALL_SUCCESS=false
     if [ -f "requirements.txt" ]; then
-        run_with_spinner "Installing LiteLLM from requirements.txt..." \
-            $PKG_INSTALL -r requirements.txt
+        if [ "$PKG_MANAGER" = "uv" ]; then
+            if run_with_spinner "Installing LiteLLM from requirements.txt..." \
+                uv pip install $UV_SYSTEM_FLAG -r requirements.txt; then
+                INSTALL_SUCCESS=true
+            fi
+        else
+            if run_with_spinner "Installing LiteLLM from requirements.txt..." \
+                pip install -r requirements.txt; then
+                INSTALL_SUCCESS=true
+            fi
+        fi
     else
         # Fallback: install litellm[proxy] directly
-        run_with_spinner "Installing LiteLLM..." \
-            $PKG_INSTALL 'litellm[proxy]'
+        if [ "$PKG_MANAGER" = "uv" ]; then
+            if run_with_spinner "Installing LiteLLM..." \
+                uv pip install $UV_SYSTEM_FLAG 'litellm[proxy]'; then
+                INSTALL_SUCCESS=true
+            fi
+        else
+            if run_with_spinner "Installing LiteLLM..." \
+                pip install 'litellm[proxy]'; then
+                INSTALL_SUCCESS=true
+            fi
+        fi
     fi
-    status "LiteLLM installed"
+    
+    if [ "$INSTALL_SUCCESS" = true ]; then
+        status "LiteLLM installed"
+    else
+        error "LiteLLM installation failed"
+        echo "      Check log: $INSTALL_LOG"
+        return 1
+    fi
 else
     status "LiteLLM ready"
 fi
