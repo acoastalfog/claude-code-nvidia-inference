@@ -20,7 +20,6 @@ This document provides technical details for AI assistants working on this codeb
 
 ```
 ├── litellm_config.yaml    # LiteLLM proxy configuration (model mappings)
-├── litellm_hooks.py       # Custom hook for error transformation
 ├── scripts/
 │   ├── setup_env.sh       # Main setup script (installs deps, starts proxy)
 │   └── test_nvidia_endpoint.sh  # End-to-end test script
@@ -49,18 +48,33 @@ Key model aliases in `litellm_config.yaml`:
 ## Context Window Handling
 
 **NVIDIA Limit:** ~111K tokens (empirically tested)  
-**Configured Limit:** 100K tokens (safety margin)
+**Claude Code Default:** 200K tokens, compacts at ~78% (~155K tokens)
 
-### Error Transformation
+### The Problem
 
-Claude Code only triggers compaction when it receives Anthropic-style errors. NVIDIA/Bedrock returns different error formats, so `litellm_hooks.py` transforms them:
+Claude Code is designed for a 200K token context window and triggers auto-compaction at ~78% capacity (~155K tokens). But NVIDIA's endpoint only supports ~111K tokens. This means Claude Code would hit NVIDIA's limit BEFORE triggering compaction.
 
-```python
-# litellm_hooks.py transforms errors like:
-# "context window exceeded" → Anthropic-style {"type": "error", "error": {...}}
+### The Solution
+
+The setup script configures `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` in `~/.claude/settings.json`. This forces Claude Code to compact at 50% of its assumed 200K window = **100K tokens**, safely under NVIDIA's ~111K limit.
+
+```json
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "sk-litellm-local-dev",
+    "ANTHROPIC_BASE_URL": "http://localhost:4000",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"
+  }
+}
 ```
 
-**Important:** `enable_pre_call_checks` is set to `false` in `router_settings`. This allows requests to hit the actual NVIDIA API so the hook can transform the resulting error. If set to `true`, LiteLLM rejects requests before they reach the API, and the hook never runs.
+### Why This Works
+
+Claude Code's compaction system (see [decodeclaude.com/claude-code-compaction](https://decodeclaude.com/claude-code-compaction)):
+- Triggers at configurable percentage of context window
+- `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` overrides the default ~78% threshold
+- At 50%, compaction triggers at ~100K tokens (200K × 0.50)
+- This is under NVIDIA's ~111K limit, so compaction happens before errors
 
 ## Parameter Dropping
 
@@ -89,7 +103,8 @@ The setup script configures `~/.claude/settings.json`:
 {
   "env": {
     "ANTHROPIC_API_KEY": "sk-litellm-local-dev",
-    "ANTHROPIC_BASE_URL": "http://localhost:4000"
+    "ANTHROPIC_BASE_URL": "http://localhost:4000",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"
   }
 }
 ```
@@ -147,3 +162,4 @@ When Claude Code requests a new model name not in the config:
 | `NVIDIA_INFERENCE_KEY` | Alias for NVIDIA_API_KEY (either works) |
 | `ANTHROPIC_BASE_URL` | Points Claude Code to LiteLLM (`http://localhost:4000`) |
 | `ANTHROPIC_API_KEY` | LiteLLM master key (`sk-litellm-local-dev`) |
+| `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` | Forces compaction at 50% (100K tokens) to stay under NVIDIA's ~111K limit |

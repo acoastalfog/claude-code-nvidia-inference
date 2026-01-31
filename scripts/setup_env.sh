@@ -522,6 +522,8 @@ if 'env' not in settings:
 # Update proxy settings
 settings['env']['ANTHROPIC_API_KEY'] = 'sk-litellm-local-dev'
 settings['env']['ANTHROPIC_BASE_URL'] = 'http://localhost:4000'
+# Force early compaction: 50% of 200K = 100K tokens (NVIDIA limit is ~111K)
+settings['env']['CLAUDE_AUTOCOMPACT_PCT_OVERRIDE'] = '50'
 
 with open(settings_file, 'w') as f:
     json.dump(settings, f, indent=2)
@@ -533,7 +535,8 @@ else
 {
   "env": {
     "ANTHROPIC_API_KEY": "sk-litellm-local-dev",
-    "ANTHROPIC_BASE_URL": "http://localhost:4000"
+    "ANTHROPIC_BASE_URL": "http://localhost:4000",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"
   }
 }
 EOF

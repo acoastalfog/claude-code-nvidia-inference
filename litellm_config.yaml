@@ -113,23 +113,13 @@ general_settings:
   master_key: sk-litellm-local-dev
 
 router_settings:
-  # Disable pre-call validation so requests hit the actual NVIDIA API
-  # The async_post_call_failure_hook in litellm_hooks.py will transform context window
-  # errors from NVIDIA/Bedrock into Anthropic-style errors that Claude Code recognizes
+  # Pre-call checks disabled - not needed with CLAUDE_AUTOCOMPACT_PCT_OVERRIDE
+  # Claude Code compacts at 100K tokens (50% of 200K) before hitting NVIDIA's ~111K limit
   enable_pre_call_checks: false
 
 litellm_settings:
-  callbacks: litellm_hooks.proxy_handler_instance
   drop_params: true
   num_retries: 2
   # Drop Claude Code specific parameters that Bedrock doesn't support
   # context_management, extended_thinking, and other new Claude Code features
   allowed_fails: 3
-  # Context window fallbacks: when a model hits context limit, try Opus
-  # Note: Both models have same ~100K limit on NVIDIA, so fallback may not help
-  # The real fix is enable_pre_call_checks which lets Claude Code compact early
-  context_window_fallbacks:
-    - claude-sonnet-4-5-20250929: ["claude-opus-4-5-20250929"]
-    - claude-sonnet-4-20250514: ["claude-opus-4-5-20250929"]
-    - claude-3-5-sonnet-20241022: ["claude-opus-4-5-20250929"]
-    - claude-haiku-4-5-20251001: ["claude-sonnet-4-5-20250929", "claude-opus-4-5-20250929"]

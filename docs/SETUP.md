@@ -185,18 +185,23 @@ In interactive mode, `claude /model` will list the model names from your `litell
 
 ## Context Window Compaction
 
-Claude Code triggers context compaction only when it receives an Anthropic-style context window error. LiteLLM's
-pre-call checks raise a `ContextWindowExceededError`, so we add a proxy hook to convert that into the expected
-Anthropic error shape.
+NVIDIA's endpoint has a smaller context window (~111K tokens) than Claude Code expects (200K tokens). Claude Code normally triggers auto-compaction at ~78% capacity (~155K tokens), which would exceed NVIDIA's limit.
 
-This repo includes `litellm_hooks.py`, and `litellm_config.yaml` registers it via:
+The setup script configures `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` in `~/.claude/settings.json` to force compaction at 100K tokens (50% of 200K), safely under NVIDIA's limit.
 
+If you're manually configuring, add this to your `~/.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "sk-litellm-local-dev",
+    "ANTHROPIC_BASE_URL": "http://localhost:4000",
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"
+  }
+}
 ```
-litellm_settings:
-  callbacks: litellm_hooks.proxy_handler_instance
-```
 
-If you remove this hook, Claude Code will surface the raw LiteLLM error instead of compacting automatically.
+You can monitor context usage with the `/context` command in Claude Code.
 
 ## Important: Logout First!
 

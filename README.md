@@ -43,6 +43,10 @@ claude
 | 401 errors | Check `echo $NVIDIA_API_KEY` is set |
 | Proxy not running | Run `source scripts/setup_env.sh --restart` |
 
+## Context Window
+
+NVIDIA's endpoint has a ~111K token limit (vs 200K on direct Anthropic API). The setup script configures `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` to trigger Claude Code's compaction at 100K tokens, preventing context overflow errors.
+
 ## Documentation
 
 - [Detailed Setup Guide](docs/SETUP.md) - Manual configuration steps
