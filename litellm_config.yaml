@@ -9,9 +9,11 @@ model_list:
   #   - aws/anthropic/bedrock-claude-sonnet-4-5-v1  (Sonnet 4.5)
   #
   # IMPORTANT: NVIDIA's Bedrock-hosted models have smaller context windows
-  # than direct Anthropic API (~100K vs 200K). We set max_input_tokens to
-  # enable pre-call validation, which allows Claude Code to trigger
-  # context compaction before hitting the API limit.
+  # than direct Anthropic API (~111K vs 200K). Claude Code compacts at ~95%
+  # by default (~190K tokens), which exceeds NVIDIA's limit.
+  #
+  # Solution: Set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 in ~/.claude/settings.json
+  # to force compaction at 100K tokens (50% of 200K), safely under NVIDIA's limit.
   #
   # Claude Code requests these models by name, so we map them appropriately.
   

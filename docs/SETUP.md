@@ -185,7 +185,7 @@ In interactive mode, `claude /model` will list the model names from your `litell
 
 ## Context Window Compaction
 
-NVIDIA's endpoint has a smaller context window (~111K tokens) than Claude Code expects (200K tokens). Claude Code normally triggers auto-compaction at ~78% capacity (~155K tokens), which would exceed NVIDIA's limit.
+NVIDIA's endpoint has a smaller context window (~111K tokens) than Claude Code expects (200K tokens). Claude Code normally triggers auto-compaction at ~95% capacity (~190K tokens), which would exceed NVIDIA's limit.
 
 The setup script configures `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` in `~/.claude/settings.json` to force compaction at 100K tokens (50% of 200K), safely under NVIDIA's limit.
 

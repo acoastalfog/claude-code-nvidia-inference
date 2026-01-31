@@ -48,11 +48,11 @@ Key model aliases in `litellm_config.yaml`:
 ## Context Window Handling
 
 **NVIDIA Limit:** ~111K tokens (empirically tested)  
-**Claude Code Default:** 200K tokens, compacts at ~78% (~155K tokens)
+**Claude Code Default:** 200K tokens, compacts at ~95% capacity (~190K tokens)
 
 ### The Problem
 
-Claude Code is designed for a 200K token context window and triggers auto-compaction at ~78% capacity (~155K tokens). But NVIDIA's endpoint only supports ~111K tokens. This means Claude Code would hit NVIDIA's limit BEFORE triggering compaction.
+Claude Code is designed for a 200K token context window and triggers auto-compaction at ~95% capacity (~190K tokens). But NVIDIA's endpoint only supports ~111K tokens. This means Claude Code would hit NVIDIA's limit BEFORE triggering compaction.
 
 ### The Solution
 
@@ -70,9 +70,9 @@ The setup script configures `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` in `~/.claude/s
 
 ### Why This Works
 
-Claude Code's compaction system (see [decodeclaude.com/claude-code-compaction](https://decodeclaude.com/claude-code-compaction)):
-- Triggers at configurable percentage of context window
-- `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` overrides the default ~78% threshold
+Claude Code's compaction system (see [official docs](https://docs.anthropic.com/en/docs/claude-code/settings)):
+- Triggers at configurable percentage of context window (default ~95%)
+- `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` overrides the default threshold
 - At 50%, compaction triggers at ~100K tokens (200K × 0.50)
 - This is under NVIDIA's ~111K limit, so compaction happens before errors
 
