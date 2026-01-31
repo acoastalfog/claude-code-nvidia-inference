@@ -51,8 +51,8 @@ That's it! Claude Code will route through the NVIDIA inference API.
 
 | NVIDIA Model | Claude Code Usage |
 |--------------|-------------------|
-| Sonnet 4.5 (default) | `claude` |
-| Opus 4.5 | `claude --model claude-opus-4-5-20250929` |
+| Opus 4.5 (default) | `claude` |
+| Sonnet 4.5 | `claude --model claude-sonnet-4-5` |
 
 ## Subsequent Sessions
 

@@ -22,8 +22,10 @@ NVIDIA's Inference API provides these Claude models:
 
 | NVIDIA Model | Type | Claude Code Alias |
 |--------------|------|-------------------|
-| `aws/anthropic/bedrock-claude-sonnet-4-5-v1` | Sonnet 4.5 | `claude-sonnet-4-5-20250929` (default) |
 | `aws/anthropic/claude-opus-4-5` | Opus 4.5 | `claude-opus-4-5-20250929` |
+| `aws/anthropic/bedrock-claude-sonnet-4-5-v1` | Sonnet 4.5 | `claude-sonnet-4-5-20250929`, `claude-sonnet-4-20250514` |
+
+This repo remaps Claude Code's default model name (`claude-sonnet-4-5-20250929`) to Opus, so running `claude` uses Opus by default.
 
 ## Prerequisites
 
@@ -55,8 +57,15 @@ Create `litellm_config.yaml` in your project directory (or use the one included 
 
 ```yaml
 model_list:
-  # Sonnet models → NVIDIA Sonnet
+  # Default Claude Code model → NVIDIA Opus
   - model_name: claude-sonnet-4-5-20250929
+    litellm_params:
+      model: openai/aws/anthropic/claude-opus-4-5
+      api_base: https://inference-api.nvidia.com
+      api_key: os.environ/NVIDIA_API_KEY
+
+  # Sonnet models → NVIDIA Sonnet
+  - model_name: claude-sonnet-4-5
     litellm_params:
       model: openai/aws/anthropic/bedrock-claude-sonnet-4-5-v1
       api_base: https://inference-api.nvidia.com
@@ -82,6 +91,12 @@ model_list:
       api_key: os.environ/NVIDIA_API_KEY
 
   # Opus models → NVIDIA Opus
+  - model_name: claude-opus-4-5
+    litellm_params:
+      model: openai/aws/anthropic/claude-opus-4-5
+      api_base: https://inference-api.nvidia.com
+      api_key: os.environ/NVIDIA_API_KEY
+
   - model_name: claude-opus-4-5-20250929
     litellm_params:
       model: openai/aws/anthropic/claude-opus-4-5
@@ -151,20 +166,22 @@ claude -p "hello"
 
 ## Selecting Models
 
-By default, Claude Code uses Sonnet. To use Opus:
+By default, Claude Code uses Opus. To use Sonnet:
 
 ```bash
-# Default (Sonnet)
+# Default (Opus)
 claude -p "hello"
 
-# Use Opus
-claude --model claude-opus-4-5-20250929 -p "hello"
+# Use Sonnet
+claude --model claude-sonnet-4-5 -p "hello"
 ```
 
 | Model | Command |
 |-------|---------|
-| Sonnet (default) | `claude -p "prompt"` |
-| Opus | `claude --model claude-opus-4-5-20250929 -p "prompt"` |
+| Opus (default) | `claude -p "prompt"` |
+| Sonnet | `claude --model claude-sonnet-4-5 -p "prompt"` |
+
+In interactive mode, `claude /model` will list the model names from your `litellm_config.yaml`, including versioned entries like `claude-opus-4-5-20250929` and `claude-sonnet-4-20250514`.
 
 ## Important: Logout First!
 

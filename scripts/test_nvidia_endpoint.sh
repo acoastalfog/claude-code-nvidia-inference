@@ -107,7 +107,7 @@ RESPONSE=$(curl -s -X POST "http://localhost:$PROXY_PORT/v1/messages" \
     -H "x-api-key: sk-litellm-local-dev" \
     -H "anthropic-version: 2023-06-01" \
     -d '{
-        "model": "claude-sonnet-4-5-20250929",
+        "model": "claude-opus-4-5-20250929",
         "max_tokens": 50,
         "messages": [{"role": "user", "content": "Say OK if you can hear me"}]
     }' 2>&1)
@@ -124,24 +124,24 @@ else
 fi
 echo ""
 
-# Step 6: Test Claude Code (Sonnet)
-echo "[6/7] Testing Claude Code with Sonnet..."
-echo "  Running: claude -p \"Say SONNET\""
+# Step 6: Test Claude Code (Opus default)
+echo "[6/7] Testing Claude Code with Opus (default)..."
+echo "  Running: claude -p \"Say OPUS\""
 echo ""
 
-CLAUDE_RESPONSE=$(claude -p "Say SONNET if you are working" 2>&1)
-echo "  Claude Code (Sonnet) response:"
+CLAUDE_RESPONSE=$(claude -p "Say OPUS if you are working" 2>&1)
+echo "  Claude Code (Opus default) response:"
 echo "  $CLAUDE_RESPONSE"
 echo ""
 
-# Step 7: Test Claude Code (Opus)
-echo "[7/7] Testing Claude Code with Opus..."
-echo "  Running: claude --model claude-opus-4-5-20250929 -p \"Say OPUS\""
+# Step 7: Test Claude Code (Sonnet)
+echo "[7/7] Testing Claude Code with Sonnet..."
+echo "  Running: claude --model claude-sonnet-4-5 -p \"Say SONNET\""
 echo ""
 
-OPUS_RESPONSE=$(claude --model claude-opus-4-5-20250929 -p "Say OPUS if you are working" 2>&1)
-echo "  Claude Code (Opus) response:"
-echo "  $OPUS_RESPONSE"
+SONNET_RESPONSE=$(claude --model claude-sonnet-4-5 -p "Say SONNET if you are working" 2>&1)
+echo "  Claude Code (Sonnet) response:"
+echo "  $SONNET_RESPONSE"
 echo ""
 
 # Cleanup
@@ -152,8 +152,8 @@ echo ""
 echo "The LiteLLM proxy is still running (PID: $LITELLM_PID)"
 echo ""
 echo "Available models:"
-echo "  - Sonnet (default): claude -p \"prompt\""
-echo "  - Opus:             claude --model claude-opus-4-5-20250929 -p \"prompt\""
+echo "  - Opus (default):   claude -p \"prompt\""
+echo "  - Sonnet:           claude --model claude-sonnet-4-5 -p \"prompt\""
 echo ""
 echo "To use Claude Code with NVIDIA endpoint:"
 echo "  export ANTHROPIC_BASE_URL=\"http://localhost:$PROXY_PORT\""
